@@ -1,0 +1,8 @@
+/target/
+/_ref/
+config.ini
+favorites.json
+recent.json
+pathsnap.log
+pathsnap.log.old
+*.png

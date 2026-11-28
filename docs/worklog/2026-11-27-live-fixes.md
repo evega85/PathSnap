@@ -1,0 +1,23 @@
+# 2026-11-27 — Live-test fixes (palette, dialogs, Explorer tabs, File Pilot, Everything)
+
+- **Palette never showed:** eframe 0.29 only runs `update()` while its window is visible, so hotkey events sat in the channel. The monitor thread now starts in `new()` with the HWND and shows, sizes, positions and focuses the window itself through Win32 (`src/win32/window.rs`). It centres the window on the dialog or Explorer window and sizes it for the monitor's DPI. The palette hides on focus loss, and pressing the hotkey again closes it.
+- **Dialogs submitted instead of navigating:** the old code posted Enter, slept 50 ms and then rewrote the filename, so a slow dialog submitted the old name. It now writes `X:\folder\` to the filename box and sends `WM_COMMAND(IDOK)` synchronously. It restores the filename only if the dialog didn't already do so (Save puts it back by itself). Folders that don't exist are refused up front.
+- **Filename box found by control ID**, measured live: Open uses 0x47C, Save uses 0x3E9 (no 0x47C), and the address-bar Edit (0xA205) is skipped.
+- **Browse For Folder** was being *accepted* through its hidden Edit plus Enter. It now uses `BFFM_SETSELECTIONW`, with the string copied into the target process.
+- **Explorer tabs:** the active tab is now found by matching `IShellBrowser::GetWindow()` to the visible `ShellTabWindowClass` child. Win11 titles such as "Home and 2 more tabs - File Explorer" broke the old title heuristic. Navigation now targets the active tab and passes empty VARIANTs; `None` failed cross-process with 0x800706F4.
+- **AutoSwitch re-fired** every time the palette took focus. Dialogs are now tracked until `!IsWindow`, and the palette's own focus is ignored.
+- **File Pilot:** the folder is `Voidstar\FilePilot` (no space). Paths now come from the title `name (path) - File Pilot vX`, `%LOCALAPPDATA%\…\FPilot-Session.json` (panels, selected first) and the 6 newest `Recents` in `%APPDATA%\…\FPilot-UserData.json`.
+- **Everything:** also checks the 1.5a IPC class. Timeouts went from 150/180 ms to 1000/1500 ms, and stale replies are dropped by a generation counter.
+- **Diagnostics:** `pathsnap.log` next to the exe (also sent to OutputDebugString), plus `pathsnap --diag`, `--everything <q>` and `--inject <title> <folder>`.
+- **Checks:** `cargo test` passed 14/14. Release build OK. Live tests used debug-build hotkeys Ctrl+Alt+F9/F10, because the C:\Tools build held the real ones:
+  - Save dialog: hotkey, type, Enter navigated it and kept the filename.
+  - Open dialog and Browse For Folder navigated via `--inject`.
+  - AutoSwitch fired once per dialog.
+  - Explorer with 3 tabs: only the active tab moved.
+  - Everything returned 11 and 25 results.
+- **Tray icon missing** (Edward): the generic IDI_APPLICATION icon, a `NIM_ADD` result nobody checked, and Win11 overflow placement. Now a drawn icon (`src/win32/tray_icon.rs`), logged and retried every 2 s if the add fails, and re-added on `TaskbarCreated`. `IsPromoted=1` was set in `HKCU\Control Panel\NotifyIconSettings` for `C:\Tools\PathSnap\pathsnap.exe`. A screenshot confirmed it's visible.
+- **Installed:** release exe copied to `C:\Tools\PathSnap` (old one kept as `pathsnap.old.exe`, `config.ini` kept) and started. Log shows hotkey and tray OK.
+- **Open:**
+  - Everything results for short queries are mostly `node_modules` folders; consider excluding them or sorting by run count.
+  - Not tested: Revit, AutoCAD, ONLYOFFICE, Helium; elevated dialogs; focus-loss hiding; the IFileDialog FOS_PICKFOLDERS mode (IDOK there may *select* the folder, as with QuickSwitch).
+  - `github_repo` defaults to `JoyHak/PathSnap`, which is QuickSwitch's owner, not PathSnap's repo.

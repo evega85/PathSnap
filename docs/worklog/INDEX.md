@@ -1,0 +1,7 @@
+# PathSnap Worklog Index
+
+| Date | Entry | Summary | Open |
+| --- | --- | --- | --- |
+| 2026-11-27 | [2026-11-27-dialog-panel.md](2026-11-27-dialog-panel.md) | Replaced the search palette with a non-focus-stealing folder panel docked to file dialogs; Everything search via the dialog's File name box; recent folders remembered per dialog | Try in Revit/AutoCAD/ONLYOFFICE/AyuGram; file click/double-click and header sort not verified live; no keyboard nav in panel; elevated dialogs unsupported |
+| 2026-11-27 | [2026-11-27-live-fixes.md](2026-11-27-live-fixes.md) | Fixed palette never showing, dialogs submitting, wrong Explorer tab, AutoSwitch re-firing, File Pilot and Everything not returning paths; added `pathsnap.log` and `--diag` | Test in Revit/AutoCAD/ONLYOFFICE/Helium and elevated dialogs; FOS_PICKFOLDERS dialogs; `github_repo` default points at JoyHak |
+| 2026-11-27 | [2026-11-27-initial-build.md](2026-11-27-initial-build.md) | Initial Rust/egui/Win32 implementation adapting QuickSwitch COM & #32770 logic | Live smoke-test with File Pilot & Everything IPC on target machine |
