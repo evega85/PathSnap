@@ -30,6 +30,8 @@ pub enum UpdateStatus {
         latest_version: String,
         release: GitHubRelease,
     },
+    /// Downloading and swapping in the new exe; PathSnap restarts when done.
+    Installing(String),
     Error(String),
 }
 
@@ -63,6 +65,83 @@ impl UpdaterState {
                 c.request_repaint();
             }
         });
+    }
+}
+
+impl UpdaterState {
+    /// Download `url`, swap it in for the running exe, and restart PathSnap.
+    pub fn install_async(&self, tag: String, url: String, ctx: egui::Context) {
+        *self.status.lock().unwrap() = UpdateStatus::Installing(tag.clone());
+        let status = self.status.clone();
+        std::thread::spawn(move || {
+            crate::plog!("update: installing {tag} from {url}");
+            match install_exe(&url) {
+                Ok(exe) => {
+                    crate::plog!("update: installed {tag}, restarting");
+                    restart(&exe);
+                }
+                Err(e) => {
+                    crate::plog!("update: install failed: {e}");
+                    *status.lock().unwrap() = UpdateStatus::Error(format!("Install failed: {e}"));
+                }
+            }
+            ctx.request_repaint();
+        });
+    }
+}
+
+/// Windows lets a running exe be renamed, not overwritten: download next to it,
+/// move the running one to `pathsnap.old.exe`, then move the new one into place.
+fn install_exe(url: &str) -> Result<std::path::PathBuf, String> {
+    use std::io::Read;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let dir = exe.parent().ok_or("no exe folder")?;
+    let new = dir.join("pathsnap.new.exe");
+    let old = dir.join("pathsnap.old.exe");
+
+    let resp = ureq::get(url)
+        .set("User-Agent", &format!("PathSnap/{CURRENT_VERSION}"))
+        .call()
+        .map_err(|e| format!("download: {e}"))?;
+    let mut bytes = Vec::new();
+    resp.into_reader()
+        .take(100 * 1024 * 1024)
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("download: {e}"))?;
+    if bytes.len() < 512 * 1024 || !bytes.starts_with(b"MZ") {
+        return Err(format!("download is not a PathSnap exe ({} bytes)", bytes.len()));
+    }
+    std::fs::write(&new, &bytes).map_err(|e| format!("can't write {}: {e}", new.display()))?;
+
+    let _ = std::fs::remove_file(&old);
+    std::fs::rename(&exe, &old).map_err(|e| format!("can't move the running exe aside: {e}"))?;
+    if let Err(e) = std::fs::rename(&new, &exe) {
+        let _ = std::fs::rename(&old, &exe);
+        return Err(format!("can't put the new exe in place: {e}"));
+    }
+    Ok(exe)
+}
+
+/// Start the new exe once this one has gone (the single-instance lock would
+/// otherwise just hand it to us), then exit through the tray so its icon goes too.
+fn restart(exe: &std::path::Path) {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let cmd = format!("ping -n 3 127.0.0.1 >nul & start \"\" \"{}\"", exe.display());
+    let _ = std::process::Command::new("cmd")
+        .arg("/C")
+        .raw_arg(&cmd)
+        .current_dir(exe.parent().unwrap_or(exe))
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn();
+    crate::win32::tray::request_exit();
+}
+
+/// Leftover from the previous update; harmless if it is still locked.
+pub fn cleanup_old_exe() {
+    if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
+        let _ = std::fs::remove_file(dir.join("pathsnap.old.exe"));
+        let _ = std::fs::remove_file(dir.join("pathsnap.new.exe"));
     }
 }
 
@@ -177,18 +256,24 @@ pub fn render_updater_modal(
             }
             ui.add_space(6.0);
             ui.horizontal(|ui| {
+                if let Some(asset) = release.assets.iter().find(|a| a.name.to_ascii_lowercase().ends_with(".exe")) {
+                    if ui.button(format!("Install {latest_version} and restart")).clicked() {
+                        updater.install_async(
+                            latest_version.clone(),
+                            asset.browser_download_url.clone(),
+                            ui.ctx().clone(),
+                        );
+                    }
+                }
                 if ui.button("Open Release Page").clicked() {
                     open_url(&release.html_url);
                 }
-                if let Some(asset) = release
-                    .assets
-                    .iter()
-                    .find(|a| a.name.ends_with(".exe") || a.name.ends_with(".zip"))
-                {
-                    if ui.button(format!("Download {}", asset.name)).clicked() {
-                        open_url(&asset.browser_download_url);
-                    }
-                }
+            });
+        }
+        UpdateStatus::Installing(tag) => {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(format!("Installing {tag}… PathSnap will restart."));
             });
         }
         UpdateStatus::Error(err) => {

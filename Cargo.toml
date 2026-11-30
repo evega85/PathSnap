@@ -1,6 +1,6 @@
 [package]
 name = "pathsnap"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "File dialog companion for Windows: recent folders and Everything file search docked beside Open/Save dialogs, with File Pilot and Explorer integration."
 license = "GPL-3.0-or-later"

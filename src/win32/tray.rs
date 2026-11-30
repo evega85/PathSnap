@@ -28,7 +28,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotK
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DestroyMenu, DestroyWindow, DispatchMessageW,
     GetCursorPos, GetForegroundWindow, GetMessageW, GetWindowLongPtrW, GetWindowThreadProcessId,
-    IsIconic, IsWindow, KillTimer, PostMessageW, RegisterClassW, SetForegroundWindow, SetTimer,
+    IsIconic, IsWindow, KillTimer, PostMessageW, FindWindowW, RegisterClassW, SetForegroundWindow, SetTimer,
     SetWindowLongPtrW, TrackPopupMenu, EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND,
     GWLP_USERDATA, MF_CHECKED, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG, OBJID_WINDOW,
     TPM_BOTTOMALIGN, TPM_LEFTALIGN, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_APP,
@@ -92,6 +92,18 @@ impl TrayThreadState {
         plog!("monitor: event {ev:?}");
         let _ = self.tx.send(ev);
         (self.repaint_cb)();
+    }
+}
+
+/// Quit PathSnap from any thread: the monitor removes the tray icon and exits.
+pub fn request_exit() {
+    unsafe {
+        match FindWindowW(w!("PathSnapTrayMonitorWnd"), PCWSTR::null()) {
+            Ok(h) if !h.0.is_null() => {
+                let _ = PostMessageW(h, WM_COMMAND, WPARAM(MENU_EXIT), LPARAM(0));
+            }
+            _ => std::process::exit(0),
+        }
     }
 }
 

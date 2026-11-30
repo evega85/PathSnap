@@ -712,6 +712,7 @@ fn main() -> eframe::Result<()> {
     if !win32::single_instance::acquire() {
         return Ok(());
     }
+    crate::ui::updater::cleanup_old_exe();
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([320.0, 480.0])
