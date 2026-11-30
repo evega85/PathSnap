@@ -93,7 +93,6 @@ pub struct PanelModel<'a> {
     pub everything_pending: bool,
     pub query: &'a str,
     pub current_folder: Option<&'a str>,
-    pub has_filename_box: bool,
     pub toast: Option<&'a str>,
     /// Wide strip under the dialog: sections become side-by-side columns.
     pub horizontal: bool,
@@ -105,6 +104,8 @@ pub struct PanelModel<'a> {
     pub category: FileCategory,
     pub sort: FileSort,
     pub sort_desc: bool,
+    /// Put the keyboard caret in the search box this frame.
+    pub focus_search: bool,
 }
 
 /// File table column the results are ordered by (click a header to change).
@@ -151,6 +152,12 @@ pub enum PanelAction {
     /// Go to the file's folder and put its name in File name; `open` also confirms.
     PickFile { path: String, open: bool },
     SetCategory(FileCategory),
+    /// The panel's own search box changed.
+    SetQuery(String),
+    /// Search box clicked: the panel needs the keyboard.
+    FocusSearch,
+    /// Enter / Escape in the search box: give the keyboard back to the dialog.
+    SearchDone,
     SortFiles(FileSort),
 }
 
@@ -205,21 +212,52 @@ fn build_columns<'a>(m: &'a PanelModel, local: &'a [PaletteItem]) -> Vec<Column<
 pub fn render(ui: &mut egui::Ui, m: &PanelModel) -> PanelAction {
     let t = m.theme;
     let mut action = PanelAction::None;
-    let hint = if m.has_filename_box && m.horizontal {
-        "Type in File name to search files and folders · Ctrl+Q hides"
-    } else if m.has_filename_box {
-        "Type in File name to search all folders · Ctrl+Q hides"
+    let hint = if m.horizontal {
+        "Esc returns to the dialog · Ctrl+Q hides"
     } else {
-        "Ctrl+Q hides this panel"
+        "Search above · Esc returns to the dialog · Ctrl+Q hides"
     };
 
-    // Header: brand on the left, settings on the right (plus the hint in the strip).
+    // Header: our own search box (the dialog's File name box is left alone, so
+    // typing a name to save never triggers a search), settings on the right.
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(Vec2::new(16.0, 16.0), Sense::hover());
         ui.painter().rect_filled(r, 4.0, t.accent);
         paint_folder(ui.painter(), r.shrink(3.0), Color32::WHITE, Color32::WHITE);
         ui.add_space(2.0);
-        ui.label(egui::RichText::new("PathSnap").size(12.5).strong().color(t.dim));
+        let search_w = if m.horizontal {
+            (ui.available_width() * 0.42).clamp(220.0, 460.0)
+        } else {
+            (ui.available_width() - 52.0).max(120.0)
+        };
+        let mut text = m.query.to_string();
+        let hint_text = if m.horizontal { "Search files and folders…" } else { "Search folders…" };
+        let resp = ui.add(
+            egui::TextEdit::singleline(&mut text)
+                .id(egui::Id::new("pathsnap_search"))
+                .hint_text(hint_text)
+                .desired_width(search_w)
+                .font(FontId::proportional(13.0))
+                .margin(Vec2::new(6.0, 3.0)),
+        );
+        if m.focus_search {
+            resp.request_focus();
+        }
+        if resp.changed() {
+            action = PanelAction::SetQuery(text);
+        } else if resp.clicked() {
+            action = PanelAction::FocusSearch;
+        } else if resp.lost_focus()
+            && ui.input(|i| i.key_pressed(egui::Key::Escape) || i.key_pressed(egui::Key::Enter))
+        {
+            action = PanelAction::SearchDone;
+        }
+        if !m.query.is_empty() {
+            let x = ui.add(egui::Button::new(egui::RichText::new("×").size(14.0).color(t.dim)).frame(false));
+            if x.on_hover_text("Clear search").clicked() {
+                action = PanelAction::SetQuery(String::new());
+            }
+        }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let gear = ui.add(
                 egui::Button::new(egui::RichText::new("⚙").size(14.0).color(t.dim)).frame(false),
@@ -345,7 +383,7 @@ fn files_area(ui: &mut egui::Ui, m: &PanelModel, height: f32, action: &mut Panel
     if query.chars().count() < 2 {
         ui.add_space(10.0);
         ui.vertical_centered(|ui| {
-            ui.label(egui::RichText::new("Type in File name to search files with Everything").size(12.5).color(t.dim));
+            ui.label(egui::RichText::new("Type in the search box above to find files with Everything").size(12.5).color(t.dim));
             ui.label(egui::RichText::new("Click to select · double-click to open").size(11.0).color(t.dim));
         });
         return;

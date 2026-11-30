@@ -12,7 +12,7 @@ use crate::ui::palette::{make_display_name, PaletteItem, PathSource};
 use crate::ui::panel::{self, FileSort, PanelAction, PanelModel, PanelSections, Theme};
 use crate::ui::settings::{render_settings_panel, SettingsViewState};
 use crate::ui::updater::{render_updater_modal, UpdaterState};
-use crate::win32::dialogs::{inject_path_into_dialog, pick_file_in_dialog, DetectedDialog, DialogKind};
+use crate::win32::dialogs::{inject_path_into_dialog, pick_file_in_dialog, DetectedDialog};
 use crate::win32::everything::{
     query_everything_files_detailed, query_everything_folders, FileCategory, FileHit,
 };
@@ -68,6 +68,10 @@ struct PathSnapApp {
     status_toast: Option<(String, Instant)>,
     /// Scroll the panel lists back to the top on the next frame.
     reset_scroll: bool,
+    /// Caret goes into the search box on the next frame.
+    focus_search: bool,
+    /// The panel took the keyboard for its search box.
+    panel_has_keyboard: bool,
 
     // Detailed file search (bottom strip).
     file_category: FileCategory,
@@ -134,6 +138,8 @@ impl PathSnapApp {
             updater_state,
             status_toast: None,
             reset_scroll: true,
+            focus_search: false,
+            panel_has_keyboard: false,
             file_category: FileCategory::All,
             file_hits: Arc::new(Mutex::new(Vec::new())),
             file_generation: Arc::new(AtomicU64::new(0)),
@@ -258,6 +264,18 @@ impl PathSnapApp {
         }
     }
 
+    fn return_keyboard(&mut self) {
+        if !self.panel_has_keyboard {
+            return;
+        }
+        self.panel_has_keyboard = false;
+        if let Some(d) = &self.target_dialog {
+            window::return_focus(windows::Win32::Foundation::HWND(d.hwnd as *mut _));
+        } else {
+            window::restore_noactivate();
+        }
+    }
+
     fn toggle_favorite(&mut self, path: &str) {
         let key = path.to_ascii_lowercase();
         if let Some(pos) = self.favorites.iter().position(|f| f.path.to_ascii_lowercase() == key) {
@@ -300,7 +318,6 @@ impl PathSnapApp {
                     self.reset_scroll = true;
                 }
                 AppEvent::DialogFolder(folder) => self.current_folder = folder,
-                AppEvent::DialogQuery(q) => self.set_query(q),
                 AppEvent::DialogInactive => {
                     if self.view == ActiveView::Panel {
                         self.view = ActiveView::Hidden;
@@ -604,10 +621,6 @@ impl eframe::App for PathSnapApp {
                     everything_pending: searching,
                     query: &self.query,
                     current_folder: self.current_folder.as_deref(),
-                    has_filename_box: self
-                        .target_dialog
-                        .as_ref()
-                        .is_some_and(|d| d.edit_hwnd != 0 && d.kind != DialogKind::FolderBrowser),
                     toast: toast.as_deref(),
                     horizontal: self.config.lock().unwrap().panel_side == PanelSide::Bottom,
                     reset_scroll: std::mem::take(&mut self.reset_scroll),
@@ -616,8 +629,32 @@ impl eframe::App for PathSnapApp {
                     category: self.file_category,
                     sort: self.file_sort,
                     sort_desc: self.file_sort_desc,
+                    focus_search: std::mem::take(&mut self.focus_search),
                 };
-                match panel::render(ui, &model) {
+                // User clicked back into the dialog (or elsewhere): panel is click-through again.
+                if self.panel_has_keyboard && !window::is_main_foreground() {
+                    self.panel_has_keyboard = false;
+                    window::restore_noactivate();
+                }
+                let action = panel::render(ui, &model);
+                // Picking something hands the keyboard straight back to the dialog.
+                if matches!(
+                    action,
+                    PanelAction::Navigate(_) | PanelAction::PickFile { .. } | PanelAction::SearchDone
+                ) {
+                    self.return_keyboard();
+                }
+                match action {
+                    PanelAction::SetQuery(q) => self.set_query(q),
+                    PanelAction::FocusSearch => {
+                        if !self.panel_has_keyboard {
+                            self.panel_has_keyboard = window::focus_panel();
+                            plog!("panel: search box took keyboard={}", self.panel_has_keyboard);
+                        }
+                        self.focus_search = true;
+                        ctx.request_repaint();
+                    }
+                    PanelAction::SearchDone => {}
                     PanelAction::Navigate(p) => self.activate_path(&p),
                     PanelAction::TogglePin(p) => self.toggle_favorite(&p),
                     PanelAction::OpenSettings => {

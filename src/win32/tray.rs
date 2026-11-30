@@ -9,7 +9,7 @@ use crate::config::{AppConfig, DialogAction, PortableStore};
 use crate::plog;
 use crate::startup;
 use crate::win32::dialogs::{
-    detect_file_dialog, get_control_text, inject_path_into_dialog, read_address_bar,
+    detect_file_dialog, inject_path_into_dialog, read_address_bar,
     DetectedDialog,
 };
 use crate::win32::explorer::enumerate_explorer_tabs;
@@ -62,8 +62,6 @@ pub enum AppEvent {
     },
     /// The dialog navigated (address bar changed).
     DialogFolder(Option<String>),
-    /// Text typed in the dialog's File name box ("" = nothing typed by the user).
-    DialogQuery(String),
     /// Panel hidden (dialog closed, user switched away, or Ctrl+Q).
     DialogInactive,
     OpenSettings,
@@ -76,8 +74,6 @@ struct Tracked {
     since: Instant,
     panel_shown: bool,
     user_hidden: bool,
-    initial_text: Option<String>,
-    last_text: Option<String>,
     folder: Option<String>,
     move_hook: HWINEVENTHOOK,
 }
@@ -93,9 +89,7 @@ struct TrayThreadState {
 
 impl TrayThreadState {
     fn send(&self, ev: AppEvent) {
-        if !matches!(ev, AppEvent::DialogQuery(_)) {
-            plog!("monitor: event {ev:?}");
-        }
+        plog!("monitor: event {ev:?}");
         let _ = self.tx.send(ev);
         (self.repaint_cb)();
     }
@@ -422,16 +416,11 @@ unsafe fn sync(hwnd: HWND, state: &mut TrayThreadState) {
             tid,
             WINEVENT_OUTOFCONTEXT,
         );
-        let text = (dlg.edit_hwnd != 0)
-            .then(|| get_control_text(HWND(dlg.edit_hwnd as *mut _)))
-            .flatten();
         state.tracked = Some(Tracked {
             dlg: dlg.clone(),
             since: Instant::now(),
             panel_shown: false,
             user_hidden: false,
-            initial_text: text.clone(),
-            last_text: text,
             folder: dialog_folder(&dlg),
             move_hook,
         });
@@ -477,16 +466,6 @@ unsafe fn sync(hwnd: HWND, state: &mut TrayThreadState) {
                     current_folder: t.folder.clone(),
                 },
             );
-        }
-
-        // Typing in the dialog's own File name box drives the Everything search.
-        if t.dlg.edit_hwnd != 0 {
-            let text = get_control_text(HWND(t.dlg.edit_hwnd as *mut _));
-            if text.is_some() && text != t.last_text {
-                t.last_text = text.clone();
-                let typed = if text == t.initial_text { String::new() } else { text.unwrap_or_default() };
-                events.push(AppEvent::DialogQuery(typed));
-            }
         }
     }
 

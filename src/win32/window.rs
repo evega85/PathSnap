@@ -55,6 +55,49 @@ fn set_noactivate(main: HWND, on: bool) {
     }
 }
 
+/// Toggle only WS_EX_NOACTIVATE (keeps WS_EX_TOOLWINDOW, so no taskbar button).
+fn set_activatable(main: HWND, activatable: bool) {
+    unsafe {
+        let ex = GetWindowLongPtrW(main, GWL_EXSTYLE);
+        let bit = WS_EX_NOACTIVATE.0 as isize;
+        let new = if activatable { ex & !bit } else { ex | bit };
+        if new != ex {
+            SetWindowLongPtrW(main, GWL_EXSTYLE, new);
+        }
+    }
+}
+
+/// The user clicked the panel's search box: let the panel take the keyboard.
+pub fn focus_panel() -> bool {
+    let Some(main) = main_hwnd() else { return false };
+    set_activatable(main, true);
+    force_foreground(main)
+}
+
+/// Whether the panel currently has the keyboard.
+pub fn is_main_foreground() -> bool {
+    main_hwnd().is_some_and(|m| unsafe { GetForegroundWindow() } == m)
+}
+
+/// Back to click-through mode; hand the keyboard back to the dialog.
+pub fn return_focus(dialog: HWND) {
+    if let Some(main) = main_hwnd() {
+        set_activatable(main, false);
+    }
+    unsafe {
+        if IsWindow(dialog).as_bool() {
+            force_foreground(dialog);
+        }
+    }
+}
+
+/// Re-arm click-through after the panel lost the keyboard on its own.
+pub fn restore_noactivate() {
+    if let Some(main) = main_hwnd() {
+        set_activatable(main, false);
+    }
+}
+
 /// Visible frame of a window (without Win10/11's invisible resize borders).
 pub fn frame_rect(hwnd: HWND) -> Option<RECT> {
     unsafe {
