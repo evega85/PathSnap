@@ -11,7 +11,9 @@
   - The updater showed v0.2.0. Clicking Install downloaded it in about 3 s, exited, and restarted as 0.2.0.
   - The old exe was cleaned up.
   - Edward's `C:\Tools\PathSnap` is on 0.2.0.
+- **Melissa's PC (Edward asked):** 0.2.0 pushed over SSH. Copied the exe in as `pathsnap.new.exe`, stopped PathSnap and swapped the files. Restarted it in her session with a one-off scheduled task, then removed the task.
+  - Log shows `PathSnap 0.2.0`, `NIM_ADD ok=true` and the monitor started, in session 1.
+  - The old exe was cleaned up.
+  - From now on she can update with one click.
 - **Open:**
-  - Melissa's PC is on the old build. Its updater only has "Download" (it opens the browser), so this one update is manual: download, quit PathSnap from the tray, replace `C:\Tools\PathSnap\pathsnap.exe`, start it.
-  - After that, updates are one click.
   - Each future release needs a version bump and a `pathsnap.exe` asset.
