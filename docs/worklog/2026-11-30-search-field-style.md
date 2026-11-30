@@ -8,4 +8,5 @@
   - Clicking anywhere in the field focuses it.
   - The logo stays to the left of the field (Edward: keep it), centred on it.
 - **Checks:** 25/25 tests. Live in a Save dialog (bottom strip), cropped screenshots at rest, while typing "Tools" (accent outline, ×) and after Esc (focus back on Save As). Installed on Edward's PC only.
-- **Open:** not released, so Melissa is still on 0.2.0. Light theme and side panel not seen on screen.
+- **Shipped (Edward):** v0.2.1 published (https://github.com/evega85/PathSnap/releases/tag/v0.2.1). Pushed to Melissa's PC over SSH: running 0.2.1 in session 1, tray icon added, old exe cleaned up. Edward's PC on 0.2.1.
+- **Open:** light theme and side panel not seen on screen.
