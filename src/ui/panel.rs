@@ -221,42 +221,13 @@ pub fn render(ui: &mut egui::Ui, m: &PanelModel) -> PanelAction {
     // Header: our own search box (the dialog's File name box is left alone, so
     // typing a name to save never triggers a search), settings on the right.
     ui.horizontal(|ui| {
-        let (r, _) = ui.allocate_exact_size(Vec2::new(16.0, 16.0), Sense::hover());
-        ui.painter().rect_filled(r, 4.0, t.accent);
-        paint_folder(ui.painter(), r.shrink(3.0), Color32::WHITE, Color32::WHITE);
-        ui.add_space(2.0);
         let search_w = if m.horizontal {
-            (ui.available_width() * 0.42).clamp(220.0, 460.0)
+            (ui.available_width() * 0.42).clamp(240.0, 480.0)
         } else {
-            (ui.available_width() - 52.0).max(120.0)
+            (ui.available_width() - 30.0).max(140.0)
         };
-        let mut text = m.query.to_string();
-        let hint_text = if m.horizontal { "Search files and folders…" } else { "Search folders…" };
-        let resp = ui.add(
-            egui::TextEdit::singleline(&mut text)
-                .id(egui::Id::new("pathsnap_search"))
-                .hint_text(hint_text)
-                .desired_width(search_w)
-                .font(FontId::proportional(13.0))
-                .margin(Vec2::new(6.0, 3.0)),
-        );
-        if m.focus_search {
-            resp.request_focus();
-        }
-        if resp.changed() {
-            action = PanelAction::SetQuery(text);
-        } else if resp.clicked() {
-            action = PanelAction::FocusSearch;
-        } else if resp.lost_focus()
-            && ui.input(|i| i.key_pressed(egui::Key::Escape) || i.key_pressed(egui::Key::Enter))
-        {
-            action = PanelAction::SearchDone;
-        }
-        if !m.query.is_empty() {
-            let x = ui.add(egui::Button::new(egui::RichText::new("×").size(14.0).color(t.dim)).frame(false));
-            if x.on_hover_text("Clear search").clicked() {
-                action = PanelAction::SetQuery(String::new());
-            }
+        if let Some(a) = search_field(ui, &t, m, search_w) {
+            action = a;
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let gear = ui.add(
@@ -591,6 +562,99 @@ pub fn relative_time(ts: i64, now: i64) -> String {
             format!("{year:04}-{month:02}-{day:02}")
         }
     }
+}
+
+/// Rounded search field: magnifier inside, no outline at rest, accent ring while typing,
+/// clear button inside on the right.
+fn search_field(ui: &mut egui::Ui, t: &Theme, m: &PanelModel, width: f32) -> Option<PanelAction> {
+    let id = egui::Id::new("pathsnap_search");
+    let (rect, field) = ui.allocate_exact_size(Vec2::new(width, 30.0), Sense::click());
+    let focused = ui.memory(|mem| mem.has_focus(id));
+    let hovered = field.hovered() || ui.rect_contains_pointer(rect);
+    let fill = if focused {
+        t.bg
+    } else if t.dark {
+        Color32::from_rgb(44, 46, 52)
+    } else {
+        Color32::from_rgb(238, 240, 245)
+    };
+    let stroke = if focused {
+        Stroke::new(1.5_f32, t.accent)
+    } else if hovered {
+        Stroke::new(1.0_f32, t.border)
+    } else {
+        Stroke::NONE
+    };
+    let p = ui.painter();
+    p.rect(rect, 8.0, fill, stroke);
+    if focused {
+        // Soft outer glow, like a focus ring.
+        p.rect_stroke(rect.expand(2.0), 10.0, Stroke::new(2.0_f32, t.accent.gamma_multiply(0.25)));
+    }
+    // Magnifier.
+    let c = Pos2::new(rect.left() + 15.0, rect.center().y - 1.0);
+    let icon = Stroke::new(1.6_f32, if focused { t.accent } else { t.dim });
+    p.circle_stroke(c, 5.0, icon);
+    p.line_segment([c + Vec2::new(3.7, 3.7), c + Vec2::new(7.5, 7.5)], icon);
+
+    let has_text = !m.query.is_empty();
+    let right_pad = if has_text { 28.0 } else { 10.0 };
+    let text_rect = Rect::from_min_max(
+        Pos2::new(rect.left() + 29.0, rect.top() + 6.0),
+        Pos2::new(rect.right() - right_pad, rect.bottom() - 6.0),
+    );
+    let mut text = m.query.to_string();
+    let hint = if m.horizontal { "Search files and folders" } else { "Search folders" };
+    let resp = ui.put(
+        text_rect,
+        egui::TextEdit::singleline(&mut text)
+            .id(id)
+            .frame(false)
+            .margin(Vec2::ZERO)
+            .hint_text(egui::RichText::new(hint).color(t.dim))
+            .text_color(t.text)
+            .font(FontId::proportional(13.5))
+            .desired_width(text_rect.width()),
+    );
+    if m.focus_search {
+        resp.request_focus();
+    }
+
+    let mut out = None;
+    if has_text {
+        let cr = Rect::from_center_size(Pos2::new(rect.right() - 15.0, rect.center().y), Vec2::splat(18.0));
+        let clear = ui.interact(cr, id.with("clear"), Sense::click()).on_hover_text("Clear search");
+        let p = ui.painter();
+        if clear.hovered() {
+            p.circle_filled(cr.center(), 9.0, t.hover);
+        }
+        let col = if clear.hovered() { t.text } else { t.dim };
+        let d = 3.5;
+        let cc = cr.center();
+        p.line_segment([cc + Vec2::new(-d, -d), cc + Vec2::new(d, d)], Stroke::new(1.4_f32, col));
+        p.line_segment([cc + Vec2::new(-d, d), cc + Vec2::new(d, -d)], Stroke::new(1.4_f32, col));
+        if clear.clicked() {
+            out = Some(PanelAction::SetQuery(String::new()));
+        }
+    }
+    if out.is_none() {
+        if resp.changed() {
+            out = Some(PanelAction::SetQuery(text));
+        } else if resp.clicked() || field.clicked() {
+            if field.clicked() {
+                ui.memory_mut(|mem| mem.request_focus(id));
+            }
+            out = Some(PanelAction::FocusSearch);
+        } else if resp.lost_focus()
+            && ui.input(|i| i.key_pressed(egui::Key::Escape) || i.key_pressed(egui::Key::Enter))
+        {
+            out = Some(PanelAction::SearchDone);
+        }
+    }
+    if hovered {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
+    }
+    out
 }
 
 fn section_header(ui: &mut egui::Ui, t: &Theme, title: &str) {

@@ -2,6 +2,7 @@
 
 | Date | Entry | Summary | Open |
 | --- | --- | --- | --- |
+| 2026-11-30 | [2026-11-30-search-field-style.md](2026-11-30-search-field-style.md) | Search box restyled: rounded field, magnifier inside, accent focus ring, × inside | Not released (Melissa on 0.2.0); light theme/side panel not seen |
 | 2026-11-29 | [2026-11-29-one-click-update.md](2026-11-29-one-click-update.md) | Check for Updates installs the release exe and restarts PathSnap; v0.2.0 published on GitHub; verified 0.1.9 → 0.2.0 live | Melissa on 0.2.0 (pushed over SSH); bump version + attach `pathsnap.exe` for each release |
 | 2026-11-29 | [2026-11-29-own-search-box.md](2026-11-29-own-search-box.md) | Panel has its own search box in the header; the dialog's File name box no longer triggers search; clicking the box takes the keyboard and Esc/picks hand it back | No hotkey or arrow-key picking; side layout not seen; Melissa still on old build |
 | 2026-11-27 | [2026-11-27-melissa-install.md](2026-11-27-melissa-install.md) | Installed on Melissa's PC: exe + Edward's config.ini in `C:\Tools\PathSnap`, Startup shortcut, tray pinned; running; Everything search from her session finds `O:\Design\Jobs` | Real Open/Save dialog on her PC not seen; updater not proven there (copy new builds by hand) |
