@@ -6,6 +6,6 @@
   - No outline at rest, a thin border on hover, and an accent outline with a soft glow while typing.
   - The × clear button is painted inside on the right.
   - Clicking anywhere in the field focuses it.
-  - The small logo in the header was dropped.
+  - The logo stays to the left of the field (Edward: keep it), centred on it.
 - **Checks:** 25/25 tests. Live in a Save dialog (bottom strip), cropped screenshots at rest, while typing "Tools" (accent outline, ×) and after Esc (focus back on Save As). Installed on Edward's PC only.
 - **Open:** not released, so Melissa is still on 0.2.0. Light theme and side panel not seen on screen.

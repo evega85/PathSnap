@@ -221,6 +221,12 @@ pub fn render(ui: &mut egui::Ui, m: &PanelModel) -> PanelAction {
     // Header: our own search box (the dialog's File name box is left alone, so
     // typing a name to save never triggers a search), settings on the right.
     ui.horizontal(|ui| {
+        // Logo, centred on the 30 px search field.
+        let (cell, _) = ui.allocate_exact_size(Vec2::new(18.0, 30.0), Sense::hover());
+        let r = Rect::from_center_size(cell.center(), Vec2::splat(18.0));
+        ui.painter().rect_filled(r, 4.5, t.accent);
+        paint_folder(ui.painter(), r.shrink(3.0), Color32::WHITE, Color32::WHITE);
+        ui.add_space(4.0);
         let search_w = if m.horizontal {
             (ui.available_width() * 0.42).clamp(240.0, 480.0)
         } else {
