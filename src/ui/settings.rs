@@ -43,7 +43,7 @@ pub fn render_settings_panel(
         ui.strong("General & Dialog Injection");
         ui.checkbox(
             &mut state.draft.auto_switch,
-            "Auto-Switch newly opened #32770 dialogs to active folder",
+            "Jump every new file dialog to the open Explorer folder (off = stay put)",
         );
         ui.checkbox(
             &mut state.draft.send_enter,

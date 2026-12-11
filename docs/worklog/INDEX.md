@@ -2,6 +2,7 @@
 
 | Date | Entry | Summary | Open |
 | --- | --- | --- | --- |
+| 2026-12-11 | [2026-12-11-autoswitch-off.md](2026-12-11-autoswitch-off.md) | Old `auto_switch` key ignored (now `auto_switch_all`, off by default) so dialogs stop jumping; v0.2.2 | Running copies need Check for Updates or a restart |
 | 2026-11-30 | [2026-11-30-search-field-style.md](2026-11-30-search-field-style.md) | Search box restyled: rounded field, magnifier inside, accent focus ring, × inside | Shipped as v0.2.1, on Melissa's PC and Edward's; light theme/side panel not seen |
 | 2026-11-29 | [2026-11-29-one-click-update.md](2026-11-29-one-click-update.md) | Check for Updates installs the release exe and restarts PathSnap; v0.2.0 published on GitHub; verified 0.1.9 → 0.2.0 live | Melissa on 0.2.0 (pushed over SSH); bump version + attach `pathsnap.exe` for each release |
 | 2026-11-29 | [2026-11-29-own-search-box.md](2026-11-29-own-search-box.md) | Panel has its own search box in the header; the dialog's File name box no longer triggers search; clicking the box takes the keyboard and Esc/picks hand it back | No hotkey or arrow-key picking; side layout not seen; Melissa still on old build |

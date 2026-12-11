@@ -220,7 +220,9 @@ pub fn parse_ini(input: &str) -> AppConfig {
 
         match section.as_str() {
             "general" => match key.to_ascii_lowercase().as_str() {
-                "auto_switch" => cfg.auto_switch = parse_bool(val, cfg.auto_switch),
+                // Old `auto_switch` key is ignored on purpose: v0.2.2 turned it off for
+                // everyone because jumping dialogs lost people's place.
+                "auto_switch_all" => cfg.auto_switch = parse_bool(val, cfg.auto_switch),
                 "send_enter" => cfg.send_enter = parse_bool(val, cfg.send_enter),
                 "select_path_attempts" => {
                     if let Ok(n) = val.parse::<u32>() {
@@ -290,7 +292,7 @@ pub fn serialize_ini(cfg: &AppConfig) -> String {
     let mut out = String::new();
     out.push_str("; PathSnap Portable Configuration\r\n\r\n");
     out.push_str("[General]\r\n");
-    out.push_str(&format!("auto_switch={}\r\n", cfg.auto_switch));
+    out.push_str(&format!("auto_switch_all={}\r\n", cfg.auto_switch));
     out.push_str(&format!("send_enter={}\r\n", cfg.send_enter));
     out.push_str(&format!(
         "select_path_attempts={}\r\n",
@@ -355,6 +357,7 @@ mod tests {
         let parsed = parse_ini(&text);
 
         assert!(parsed.auto_switch);
+        assert!(!parse_ini("[General]\nauto_switch=true\n").auto_switch);
         assert_eq!(parsed.panel_side, PanelSide::Bottom);
         assert_eq!(parse_ini("[Panel]\nside=left\n").panel_side, PanelSide::Left);
         assert_eq!(parse_ini("[Panel]\nside=nonsense\n").panel_side, PanelSide::Right);
