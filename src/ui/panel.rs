@@ -3,7 +3,7 @@
 
 use crate::ui::palette::{filter_items, PaletteItem, PathSource};
 use crate::win32::everything::{FileCategory, FileHit};
-use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Vec2};
+use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
 
 #[derive(Clone, Copy)]
 pub struct Theme {
@@ -347,7 +347,7 @@ fn files_area(ui: &mut egui::Ui, m: &PanelModel, height: f32, action: &mut Panel
             let chip = egui::Button::new(text)
                 .fill(if selected { t.accent } else { t.hover })
                 .stroke(Stroke::NONE)
-                .rounding(10.0)
+                .corner_radius(10.0)
                 .min_size(Vec2::new(0.0, 20.0));
             if ui.add(chip).clicked() && !selected {
                 *action = PanelAction::SetCategory(cat);
@@ -379,7 +379,7 @@ fn files_area(ui: &mut egui::Ui, m: &PanelModel, height: f32, action: &mut Panel
     ];
     for (col, label, left, right, align_right) in headers {
         let cell = Rect::from_x_y_ranges(left..=right.max(left + 1.0), hdr.y_range());
-        let resp = ui.interact(cell, ui.id().with(("sort", label)), Sense::click());
+        let resp = ui.interact(cell, ui.scope_id().with(("sort", label)), Sense::click());
         if resp.clicked() {
             *action = PanelAction::SortFiles(col);
         }
@@ -573,7 +573,7 @@ pub fn relative_time(ts: i64, now: i64) -> String {
 /// Rounded search field: magnifier inside, no outline at rest, accent ring while typing,
 /// clear button inside on the right.
 fn search_field(ui: &mut egui::Ui, t: &Theme, m: &PanelModel, width: f32) -> Option<PanelAction> {
-    let id = egui::Id::new("pathsnap_search");
+    let id = egui::Id::unique("pathsnap_search");
     let (rect, field) = ui.allocate_exact_size(Vec2::new(width, 30.0), Sense::click());
     let focused = ui.memory(|mem| mem.has_focus(id));
     let hovered = field.hovered() || ui.rect_contains_pointer(rect);
@@ -592,10 +592,10 @@ fn search_field(ui: &mut egui::Ui, t: &Theme, m: &PanelModel, width: f32) -> Opt
         Stroke::NONE
     };
     let p = ui.painter();
-    p.rect(rect, 8.0, fill, stroke);
+    p.rect(rect, 8.0, fill, stroke, StrokeKind::Outside);
     if focused {
         // Soft outer glow, like a focus ring.
-        p.rect_stroke(rect.expand(2.0), 10.0, Stroke::new(2.0_f32, t.accent.gamma_multiply(0.25)));
+        p.rect_stroke(rect.expand(2.0), 10.0, Stroke::new(2.0_f32, t.accent.gamma_multiply(0.25)), StrokeKind::Outside);
     }
     // Magnifier.
     let c = Pos2::new(rect.left() + 15.0, rect.center().y - 1.0);
@@ -615,8 +615,7 @@ fn search_field(ui: &mut egui::Ui, t: &Theme, m: &PanelModel, width: f32) -> Opt
         text_rect,
         egui::TextEdit::singleline(&mut text)
             .id(id)
-            .frame(false)
-            .margin(Vec2::ZERO)
+            .frame(egui::Frame::NONE)
             .hint_text(egui::RichText::new(hint).color(t.dim))
             .text_color(t.text)
             .font(FontId::proportional(13.5))
@@ -752,7 +751,7 @@ pub fn pretty_path(path: &str) -> String {
 }
 
 fn text_width(ui: &egui::Ui, s: &str, font: &FontId) -> f32 {
-    ui.fonts(|f| f.layout_no_wrap(s.to_string(), font.clone(), Color32::WHITE).size().x)
+    ui.fonts_mut(|f| f.layout_no_wrap(s.to_string(), font.clone(), Color32::WHITE).size().x)
 }
 
 fn elide_end(ui: &egui::Ui, s: &str, font: &FontId, max_w: f32) -> String {
@@ -824,7 +823,7 @@ pub fn paint_folder(p: &egui::Painter, r: Rect, body: Color32, tab: Color32) {
     p.rect_filled(tab_rect, 2.0, tab);
     let body_rect = Rect::from_min_max(Pos2::new(r.left(), r.top() + r.height() * 0.22), r.max);
     p.rect_filled(body_rect, 2.5, body);
-    p.rect_stroke(body_rect, 2.5, Stroke::NONE);
+    p.rect_stroke(body_rect, 2.5, Stroke::NONE, StrokeKind::Outside);
 }
 
 #[cfg(test)]

@@ -93,8 +93,8 @@ impl PathSnapApp {
         let theme = Theme::system();
         apply_theme(&cc.egui_ctx, &theme);
 
-        // The monitor thread must start here, not in `update()`: eframe stops calling
-        // `update()` once the window is hidden, so the monitor shows it via Win32.
+        // The monitor thread must start here, not in `ui()`: eframe stops calling
+        // `ui()` once the window is hidden, so the monitor shows it via Win32.
         match main_hwnd_from(cc) {
             Some(h) => window::set_main_hwnd(h),
             None => plog!("startup: could not read the main window HWND"),
@@ -538,7 +538,7 @@ impl eframe::App for PathSnapApp {
         [0.0, 0.0, 0.0, 0.0]
     }
 
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_events(ctx);
 
         if self.view == ActiveView::Hidden {
@@ -546,22 +546,28 @@ impl eframe::App for PathSnapApp {
             if window::is_main_visible() && !window::is_modal() {
                 window::hide(None);
             }
+        }
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if self.view == ActiveView::Hidden {
             return;
         }
 
+        let ctx = &ui.ctx().clone();
         if self.view != ActiveView::Panel && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.close_modal();
             return;
         }
 
         let t = self.theme;
-        let frame = egui::Frame::none()
+        let frame = egui::Frame::new()
             .fill(t.bg)
             .stroke(egui::Stroke::new(1.0_f32, t.border))
-            .rounding(12.0)
-            .inner_margin(egui::Margin::symmetric(10.0, 10.0));
+            .corner_radius(12)
+            .inner_margin(egui::Margin::symmetric(10, 10));
 
-        egui::CentralPanel::default().frame(frame).show(ctx, |ui| match self.view {
+        egui::CentralPanel::default().frame(frame).show(ui, |ui| match self.view {
             ActiveView::Hidden => {}
             ActiveView::Settings => {
                 let mut save_cfg = None;
@@ -689,7 +695,7 @@ impl eframe::App for PathSnapApp {
 
 fn apply_theme(ctx: &egui::Context, t: &Theme) {
     let mut visuals = if t.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
-    visuals.window_rounding = egui::Rounding::same(12.0);
+    visuals.window_corner_radius = egui::CornerRadius::same(12);
     visuals.panel_fill = t.bg;
     visuals.override_text_color = Some(t.text);
     visuals.selection.bg_fill = t.accent;
